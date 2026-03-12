@@ -1,0 +1,100 @@
+# NovaMart Observability Stack — Docker Compose
+# Lab 5: Monitoring Dashboard Setup
+#
+# This stack runs four services:
+#   novamart_ml_api   — FastAPI inference server exposing /metrics
+#   prometheus        — Scrapes /metrics every 15 seconds
+#   grafana           — Visualises Prometheus data; auto-configured via provisioning/
+#   load_generator    — Sends continuous traffic to ml_api (generates live metrics)
+#
+# Start the stack:
+#   docker compose up --build
+#
+# Access points (once healthy):
+#   ML API:     http://localhost:8000
+#   Prometheus: http://localhost:9090
+#   Grafana:    http://localhost:3000  (admin / novamart)
+
+services:
+
+  # ── ML Inference API ───────────────────────────────────────────────────────
+  novamart_ml_api:
+    build: ./ml_api
+    container_name: novamart_ml_api
+    ports:
+      - "8000:8000"
+    environment:
+      - MODEL_VERSION=v1.0
+      - ENVIRONMENT=lab
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ── Prometheus ──────────────────────────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    container_name: novamart_prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.console.libraries=/etc/prometheus/console_libraries"
+      - "--web.console.templates=/etc/prometheus/consoles"
+    depends_on:
+      novamart_ml_api:
+        condition: service_healthy
+
+  # ── Grafana ─────────────────────────────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:10.1.0
+    container_name: novamart_grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=novamart
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+  # ── Load Generator ──────────────────────────────────────────────────────────
+  # Sends a steady stream of requests to novamart_ml_api so Prometheus
+  # has live data to scrape from the moment the stack starts.
+  # Students do NOT need to modify this service.
+  load_generator:
+    image: python:3.10-slim
+    container_name: novamart_load_generator
+    command: >
+      sh -c "pip install requests -q &&
+             python -c \"
+import time, random, requests
+url = 'http://novamart_ml_api:8000'
+users = [f'user-{i}' for i in range(1, 200)]
+print('Load generator started')
+while True:
+    try:
+        uid = random.choice(users)
+        requests.get(f'{url}/recommend/{uid}', timeout=2)
+        time.sleep(random.uniform(0.05, 0.3))
+    except Exception:
+        time.sleep(1)
+\""
+    depends_on:
+      novamart_ml_api:
+        condition: service_healthy
+    restart: on-failure
+
+volumes:
+  prometheus_data:
+  grafana_data:

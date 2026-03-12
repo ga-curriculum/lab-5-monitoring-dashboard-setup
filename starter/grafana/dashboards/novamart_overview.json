@@ -1,0 +1,74 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "graphTooltip": 1,
+  "panels": [
+    {
+      "datasource": {"type": "prometheus"},
+      "fieldConfig": {
+        "defaults": {"color": {"mode": "palette-classic"}, "custom": {"lineWidth": 2, "fillOpacity": 10}, "unit": "ms"},
+        "overrides": []
+      },
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "id": 1,
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(novamart_inference_latency_seconds_bucket[5m])) by (le)) * 1000",
+          "legendFormat": "p99 latency (ms)", "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(novamart_inference_latency_seconds_bucket[5m])) by (le)) * 1000",
+          "legendFormat": "p50 latency (ms)", "refId": "B"
+        }
+      ],
+      "title": "Inference Latency — p50 and p99",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus"},
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 0.01}, {"color": "red", "value": 0.05}]},
+          "unit": "percentunit", "min": 0, "max": 0.1
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "id": 2,
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}},
+      "targets": [
+        {
+          "expr": "sum(rate(novamart_requests_total{status=~\"5..\"}[5m])) / sum(rate(novamart_requests_total[5m]))",
+          "legendFormat": "Error Rate", "refId": "A"
+        }
+      ],
+      "title": "HTTP Error Rate (5xx)",
+      "type": "gauge"
+    },
+    {
+      "datasource": {"type": "prometheus"},
+      "fieldConfig": {
+        "defaults": {"color": {"mode": "palette-classic"}, "custom": {"lineWidth": 2, "fillOpacity": 5}, "unit": "reqps"},
+        "overrides": []
+      },
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "id": 3,
+      "targets": [
+        {
+          "expr": "sum(rate(novamart_requests_total[1m])) by (endpoint)",
+          "legendFormat": "{{endpoint}}", "refId": "A"
+        }
+      ],
+      "title": "Request Rate by Endpoint (req/s)",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 38,
+  "tags": ["novamart", "ml", "lab5"],
+  "time": {"from": "now-30m", "to": "now"},
+  "title": "NovaMart ML API Overview",
+  "uid": "novamart-overview",
+  "version": 1
+}

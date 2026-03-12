@@ -1,0 +1,25 @@
+global:
+  scrape_interval: 15s       # How often Prometheus scrapes each target
+  evaluation_interval: 15s   # How often Prometheus evaluates alerting rules
+
+scrape_configs:
+
+  # Prometheus scrapes itself — useful for monitoring the monitor
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # NovaMart ML Inference API
+  # The target uses the Docker Compose service name, NOT localhost.
+  # Inside the Docker network, containers route to each other by service name.
+  - job_name: "novamart_ml_api"
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["novamart_ml_api:8000"]
+    metrics_path: "/metrics"
+
+  # TODO (Task 2): Add a second scrape job for a hypothetical feature pipeline.
+  # Use the job_name "novamart_feature_pipeline" and target "novamart_ml_api:8000"
+  # with metrics_path "/metrics/pipeline".
+  # (In a real system this would be a separate service — here we reuse the same
+  # endpoint to demonstrate multi-target Prometheus config.)
